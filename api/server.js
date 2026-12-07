@@ -45,6 +45,34 @@ app.get('/api/products', async (req, res) => {
     res.status(500).json({ error: 'failed to load products' });
   }
 });
+app.use(express.json());
 
+app.post('/api/cart/:id/items', async (req, res) => {
+  const cartId = String(req.params.id).slice(0, 64);
+  const productId = Number(req.body && req.body.productId);
+  const qty = Number(req.body && req.body.qty) || 1;
+
+  if (!Number.isInteger(productId) || productId <= 0 || !Number.isInteger(qty) || qty < 1 || qty > 99) {
+    return res.status(400).json({ error: 'productId و qty يجب أن يكونا أعداداً صحيحة صالحة' });
+  }
+
+  try {
+    const { rows } = await pool.query('SELECT id FROM products WHERE id = $1', [productId]);
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'المنتج غير موجود' });
+    }
+
+    const key = `cart:${cartId}`;
+    const current = Number((await redis.hGet(key, String(productId))) || 0);
+    await redis.hSet(key, String(productId), String(current + qty));
+    await redis.expire(key, 60 * 60 * 24);
+
+    const items = await redis.hGetAll(key);
+    res.status(201).json({ cartId, items });
+  } catch (e) {
+    console.error('cart add:', e.message);
+    res.status(500).json({ error: 'تعذر تحديث السلة' });
+  }
+});
 const port = process.env.PORT || 3000;
 app.listen(port, '0.0.0.0', () => console.log(`api listening on ${port}`));
