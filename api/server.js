@@ -19,12 +19,26 @@ app.get('/health', async (req, res) => {
 
 app.get('/api/products', async (req, res) => {
   try {
+    const rawQ = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+    const cacheKey = rawQ ? `products:q:${rawQ.toLowerCase()}` : 'products';
+
     if (redis.isOpen) {
-      const cached = await redis.get('products');
+      const cached = await redis.get(cacheKey);
       if (cached) return res.json(JSON.parse(cached));
     }
-    const { rows } = await pool.query('SELECT id, name, price FROM products ORDER BY id');
-    if (redis.isOpen) await redis.set('products', JSON.stringify(rows), { EX: 60 });
+
+    let rows;
+    if (rawQ) {
+      const escaped = rawQ.replace(/[\\%_]/g, '\\$&');
+      ({ rows } = await pool.query(
+        "SELECT id, name, price FROM products WHERE name ILIKE $1 ESCAPE '\\' ORDER BY id",
+        [`%${escaped}%`]
+      ));
+    } else {
+      ({ rows } = await pool.query('SELECT id, name, price FROM products ORDER BY id'));
+    }
+
+    if (redis.isOpen) await redis.set(cacheKey, JSON.stringify(rows), { EX: 60 });
     res.json(rows);
   } catch (e) {
     console.error('products:', e.message);

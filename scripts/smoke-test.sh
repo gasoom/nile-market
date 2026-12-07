@@ -13,6 +13,7 @@ check() {
 
 check /health '"ok"'
 check /api/products 'Docker in Practice'
+check '/api/products?q=docker' 'Docker in Practice'
 check / 'Nile Market'
 
 code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/does-not-exist")
