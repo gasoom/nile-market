@@ -19,5 +19,8 @@ check / 'Nile Market'
 code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/does-not-exist")
 [ "$code" = "404" ] || { echo "FAIL unknown path -> HTTP $code"; exit 1; }
 echo "PASS unknown path (404)"
-
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/cart/smoke/items" \
+  -H 'Content-Type: application/json' -d '{"productId":2,"qty":1}')
+[ "$code" = "201" ] || { echo "FAIL cart add -> HTTP $code"; exit 1; }
+echo "PASS cart add (201)"
 echo "ALL SMOKE TESTS PASSED"
